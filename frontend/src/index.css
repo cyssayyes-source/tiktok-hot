@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-brand: #4C53F5;
+  --color-brand-light: rgba(76, 83, 245, 0.1);
+  --color-sidebar: #f6f5fc;
+  --color-card-bg: rgba(255, 255, 255, 0.8);
+  --color-bg-start: #f5f6fc;
+  --color-bg-end: #f7f5fc;
+}
+
+@layer base {
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; }
+}
+
+@layer utilities {
+  .scrollbar-hide { scrollbar-width: none; }
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+}
