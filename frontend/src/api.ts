@@ -30,6 +30,7 @@ export interface TikTokVideo {
   save_count: number
   duration: number
   cover_url: string
+  video_url?: string
   music_title: string
   hashtags: string
   region: string
@@ -79,6 +80,10 @@ export interface Opportunity {
   total_plays: number
   avg_plays: number
   change: string
+  like_rate?: number | null
+  growth_rate?: number | null
+  data_freshness?: string | null
+  source?: string
 }
 
 export interface EventItem {
@@ -88,6 +93,9 @@ export interface EventItem {
   event_type: string
   starts_at: string
   source_url: string
+  source_type?: string
+  source?: string
+  data_freshness?: string | null
 }
 
 export interface Watchlist {
@@ -111,11 +119,44 @@ export interface ScrapeJob {
   created_at: string
 }
 
+export interface ScrapeJobResponse {
+  job_id: string
+  state: ScrapeJob['state']
+  queue: string
+  mode?: ScrapeJob['mode']
+  region?: string
+  keyword?: string | null
+}
+
+export interface WatchlistItemResponse {
+  watchlist_id: string
+  video_id: string
+}
+
 export interface AuthResponse {
   access_token: string
   token_type: string
   user: { id: string; email: string; display_name: string }
   workspaces: Array<{ id: string; name: string; role: string }>
+}
+
+export interface WorkspaceMember {
+  workspace_id: string
+  user_id: string
+  email: string
+  display_name: string
+  role: 'owner' | 'admin' | 'member'
+  created_at: string
+}
+
+export interface WorkspaceInvitation {
+  id: string
+  workspace_id: string
+  email: string
+  role: 'admin' | 'member'
+  expires_at: string
+  accepted_at?: string | null
+  invite_token?: string | null
 }
 
 export const setAccessToken = (token: string | null) => {
@@ -149,24 +190,27 @@ export const getMarketTrends = (category = '', granularity: 'day' | 'week' | 'mo
     params: { category, granularity },
   })
 
-export const getMarketBreakdown = (view: 'category' | 'creator' | 'live' | 'shop' = 'category') =>
+export const getMarketBreakdown = (view: 'category' | 'creator' = 'category') =>
   api.get<{ view: string; items: MarketBreakdownItem[] }>('/api/markets/breakdown', { params: { view } })
 
 export const getCreators = (limit = 20) => api.get<{ items: Creator[] }>('/api/creators', { params: { limit } })
-export const getOpportunities = (limit = 30) => api.get<{ items: Opportunity[] }>('/api/opportunities', { params: { limit } })
+export const getOpportunities = (limit = 30, category = '') => api.get<{ items: Opportunity[]; category: string }>('/api/opportunities', { params: { limit, category } })
 export const getEvents = (limit = 30) => api.get<{ items: EventItem[] }>('/api/events', { params: { limit } })
 
 export const triggerScrape = (mode = 'trending', region = 'US', keyword = '', count = 30) =>
-  api.post<{ job_id: string; state: ScrapeJob['state']; queue: string }>('/api/scraper/run', { mode, region, keyword, count })
+  api.post<ScrapeJobResponse>('/api/scraper/run', { mode, region, keyword, count })
 export const getScrapeJobs = (limit = 30) => api.get<{ jobs: ScrapeJob[] }>('/api/scraper/jobs', { params: { limit } })
+export const getScrapeJob = (jobId: string) => api.get<ScrapeJob>(`/api/scraper/jobs/${jobId}`)
 export const cancelScrapeJob = (jobId: string) => api.post<ScrapeJob>(`/api/scraper/jobs/${jobId}/cancel`)
+export const retryScrapeJob = (job: Pick<ScrapeJob, 'mode' | 'region' | 'keyword' | 'count'>) =>
+  triggerScrape(job.mode, job.region, job.keyword, job.count)
 
 export const getWatchlists = () => api.get<{ items: Watchlist[] }>('/api/watchlists')
 export const createWatchlist = (name: string) => api.post<Watchlist>('/api/watchlists', { name })
 export const getWatchlistItems = (watchlistId: string) =>
   api.get<{ items: TikTokVideo[] }>(`/api/watchlists/${watchlistId}/items`)
 export const addWatchlistItem = (watchlistId: string, videoId: string) =>
-  api.post(`/api/watchlists/${watchlistId}/items`, { video_id: videoId })
+  api.post<WatchlistItemResponse>(`/api/watchlists/${watchlistId}/items`, { video_id: videoId })
 export const removeWatchlistItem = (watchlistId: string, videoId: string) =>
   api.delete(`/api/watchlists/${watchlistId}/items/${encodeURIComponent(videoId)}`)
 
@@ -188,6 +232,24 @@ export const refreshSession = () =>
     setAccessToken(response.data.access_token)
     return response
   })
+
+export const getWorkspaceMembers = (workspaceId: string) =>
+  api.get<{ items: WorkspaceMember[] }>(`/api/workspaces/${workspaceId}/members`)
+
+export const updateWorkspaceMemberRole = (workspaceId: string, memberId: string, role: 'admin' | 'member') =>
+  api.patch<WorkspaceMember>(`/api/workspaces/${workspaceId}/members/${memberId}`, { role })
+
+export const inviteWorkspaceMember = (workspaceId: string, email: string, role: 'admin' | 'member' = 'member') =>
+  api.post<WorkspaceInvitation>(`/api/workspaces/${workspaceId}/invitations`, { email, role })
+
+export const getCurrentSession = () =>
+  api.get<{ user: AuthResponse['user']; workspaces: AuthResponse['workspaces'] }>('/api/auth/me')
+
+export const isUnauthorizedError = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.status === 401
+
+export const isNotFoundError = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.status === 404
 
 let refreshPromise: Promise<string | null> | null = null
 

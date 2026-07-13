@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
-import { getCreators, getMarketBreakdown, getMarketTrends, getStats } from '@/api'
-import type { Creator, DashboardStats, MarketBreakdownItem, MarketTrendPoint } from '@/api'
+import { getCreators, getMarketBreakdown, getMarketTrends, getStats, getTrending } from '@/api'
+import type { Creator, DashboardStats, MarketBreakdownItem, MarketTrendPoint, TikTokVideo } from '@/api'
+import { VideoDiscoveryList } from '@/components/VideoDiscoveryList'
 
 const COLORS = ['#4C53F5', '#52c41a', '#faad14', '#ff4d4f', '#722ed1', '#13c2c2', '#eb2f96', '#2f54eb']
 const categories = ['全部', '美妆', '电子', '服饰', '家居', '宠物', '健康', '生活']
@@ -202,6 +203,9 @@ export function MarketsPage() {
   const [view, setView] = useState<'category' | 'creator'>('category')
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [points, setPoints] = useState<MarketTrendPoint[]>([])
+  const [videos, setVideos] = useState<TikTokVideo[]>([])
+  const [videosLoading, setVideosLoading] = useState(true)
+  const [videosError, setVideosError] = useState(false)
   const [breakdown, setBreakdown] = useState<MarketBreakdownItem[]>([])
   const [creators, setCreators] = useState<Creator[]>([])
   const [loading, setLoading] = useState(true)
@@ -209,6 +213,12 @@ export function MarketsPage() {
   const [error, setError] = useState(false)
 
   useEffect(() => { getStats().then((response) => setStats(response.data)).catch(() => setError(true)) }, [])
+  useEffect(() => {
+    getTrending('', 30)
+      .then((response) => setVideos(response.data.videos))
+      .catch(() => setVideosError(true))
+      .finally(() => setVideosLoading(false))
+  }, [])
   useEffect(() => {
     setLoading(true)
     getMarketTrends(category === '全部' ? '' : category, granularity)
@@ -225,12 +235,24 @@ export function MarketsPage() {
   }, [view])
 
   const pageError = useMemo(() => error && !stats && !loading, [error, loading, stats])
+  const visibleVideos = useMemo(
+    () => category === '全部' ? videos : videos.filter((video) => video.category === category),
+    [category, videos],
+  )
   return (
     <section className="space-y-6 pb-24">
       {pageError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">市场数据加载失败，请检查后端服务。</div>}
       <MarketFilters category={category} setCategory={setCategory} granularity={granularity} setGranularity={setGranularity} />
       <MarketKpiCards stats={stats} points={points} />
       <MarketTrendChart points={points} loading={loading} />
+      <VideoDiscoveryList
+        videos={visibleVideos}
+        loading={videosLoading}
+        error={videosError}
+        title="当前市场视频"
+        description={category === '全部' ? '展示最新 TikTok 热门视频样本，可直接加入选品清单。' : `展示「${category}」分类下已采集的视频样本。`}
+        emptyText={category === '全部' ? undefined : `当前抓取结果中暂无「${category}」分类视频。`}
+      />
       <Breakdown view={view} setView={setView} items={breakdown} loading={breakdownLoading} />
       <CreatorTable creators={creators} loading={breakdownLoading} />
     </section>

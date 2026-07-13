@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react'
+import { Activity, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { getEvents, getStats } from '@/api'
-import type { DashboardStats, EventItem } from '@/api'
+import { getEvents, getStats, getTrending } from '@/api'
+import type { DashboardStats, EventItem, TikTokVideo } from '@/api'
+import { VideoDiscoveryList } from '@/components/VideoDiscoveryList'
 
 const BANNERS = [
-  { title: '热门趋势监控', subtitle: 'TikTok/抖音 实时热门视频追踪', gradient: 'from-brand/80 to-violet-600/80' },
-  { title: 'AI 精选分析', subtitle: '每日自动生成热门简报', gradient: 'from-amber-500/80 to-orange-600/80' },
-  { title: '多平台覆盖', subtitle: 'TikTok · 抖音 · 小红书 · YouTube', gradient: 'from-emerald-500/80 to-teal-600/80' },
+  { title: 'TikTok 热门趋势', subtitle: '围绕地区、品类和创作者追踪公开热门视频', gradient: 'from-brand/80 to-violet-600/80' },
+  { title: '数据发现与选品', subtitle: '从最新抓取结果筛选值得复盘的视频', gradient: 'from-amber-500/80 to-orange-600/80' },
+  { title: '当前服务边界', subtitle: '当前聚焦 TikTok 数据发现，其他平台暂未接入', gradient: 'from-emerald-500/80 to-teal-600/80' },
 ]
 
 function BannerCarousel() {
@@ -116,12 +117,12 @@ function TodaysBrief({ stats }: { stats: DashboardStats | null }) {
     <div>
       <h3 className="mb-3 flex items-center gap-2">
         <span className="font-serif text-base italic text-gray-800">今日简报</span>
-        <span className="inline-flex items-center gap-1 text-[10px] text-gray-400"><Sparkles className="size-3.5 text-violet-500" aria-hidden="true" />AI 分析</span>
+        <span className="inline-flex items-center gap-1 text-[10px] text-gray-400"><Activity className="size-3.5 text-violet-500" aria-hidden="true" />基于当前采集</span>
       </h3>
       <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white/80 shadow-sm">
         {stats ? (
           <div className="flex items-start gap-3 px-5 py-4">
-            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-violet-50"><Sparkles className="size-4 text-violet-500" aria-hidden="true" /></div>
+            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-violet-50"><Activity className="size-4 text-violet-500" aria-hidden="true" /></div>
             <p className="text-sm leading-relaxed text-gray-700">
               平台当前共监控 <strong>{stats.total_videos}</strong> 条热门视频，累计覆盖 <strong>{stats.unique_authors}</strong> 位创作者。
               视频平均播放量达到 <strong>{formatNum(Math.round(stats.avg_plays))}</strong>，平均点赞 <strong>{formatNum(Math.round(stats.avg_likes))}</strong>。
@@ -170,11 +171,15 @@ function RecentEvents({ events, loading }: { events: EventItem[]; loading: boole
 export function PulsePage() {
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [statsError, setStatsError] = useState(false)
+  const [videos, setVideos] = useState<TikTokVideo[]>([])
+  const [videosLoading, setVideosLoading] = useState(true)
+  const [videosError, setVideosError] = useState(false)
   const [events, setEvents] = useState<EventItem[]>([])
   const [eventsLoading, setEventsLoading] = useState(true)
 
   useEffect(() => {
     getStats().then((response) => setStats(response.data)).catch(() => setStatsError(true))
+    getTrending('', 8).then((response) => setVideos(response.data.videos)).catch(() => setVideosError(true)).finally(() => setVideosLoading(false))
     getEvents().then((response) => setEvents(response.data.items)).catch(() => setEvents([])).finally(() => setEventsLoading(false))
   }, [])
 
@@ -184,6 +189,13 @@ export function PulsePage() {
       {statsError && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">数据加载失败，请检查后端服务后刷新页面。</div>}
       <MarketThisWeek stats={stats} />
       <TodaysBrief stats={stats} />
+      <VideoDiscoveryList
+        videos={videos}
+        loading={videosLoading}
+        error={videosError}
+        title="最新 TikTok 视频"
+        description="来自当前工作区最新抓取结果，可直接加入选品清单。"
+      />
       <RecentEvents events={events} loading={eventsLoading} />
     </section>
   )

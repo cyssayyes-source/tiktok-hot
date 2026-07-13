@@ -165,6 +165,39 @@ MIGRATIONS: dict[int, str] = {
     CREATE INDEX IF NOT EXISTS idx_scrape_jobs_workspace_state
         ON scrape_jobs (workspace_id, state, created_at DESC);
     """,
+    7: """
+    ALTER TABLE events
+        ADD COLUMN IF NOT EXISTS source_type TEXT NOT NULL DEFAULT 'internal';
+    ALTER TABLE events
+        ADD COLUMN IF NOT EXISTS data_freshness_at TIMESTAMP;
+    UPDATE events
+    SET data_freshness_at = created_at
+    WHERE data_freshness_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_video_metrics_video_captured_at
+        ON video_metrics (video_id, captured_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_video_metrics_captured_video
+        ON video_metrics (captured_at DESC, video_id);
+    CREATE INDEX IF NOT EXISTS idx_videos_category_crawled_at
+        ON videos (category, crawled_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_events_starts_at
+        ON events (starts_at DESC);
+    CREATE TABLE IF NOT EXISTS workspace_invitations (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+        email TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'member',
+        token_hash TEXT NOT NULL UNIQUE,
+        expires_at TIMESTAMP NOT NULL,
+        accepted_at TIMESTAMP,
+        created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_workspace_invitations_pending_email
+        ON workspace_invitations (workspace_id, LOWER(email))
+        WHERE accepted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_workspace_invitations_expiry
+        ON workspace_invitations (workspace_id, expires_at DESC);
+    """,
 }
 
 

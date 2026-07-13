@@ -41,8 +41,12 @@ def creators(limit: int = Query(20, ge=1, le=100)):
 
 
 @router.get("/api/opportunities")
-def opportunities(limit: int = Query(30, ge=1, le=100)):
-    return {"items": get_opportunities(limit)}
+def opportunities(
+    limit: int = Query(30, ge=1, le=100),
+    category: str = Query(default="", max_length=80),
+):
+    normalized_category = category.strip()
+    return {"items": get_opportunities(limit, normalized_category), "category": normalized_category}
 
 
 @router.get("/api/events")
