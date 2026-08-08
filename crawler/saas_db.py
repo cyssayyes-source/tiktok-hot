@@ -460,7 +460,7 @@ def update_scrape_job(
     another schema column. Existing callers that do not pass it retain the
     previous unconditional update behavior.
     """
-    allowed = {"state", "error", "result_count", "started_at", "finished_at"}
+    allowed = {"state", "error", "result_count", "started_at", "finished_at", "resume_at", "governance_reason"}
     updates = [(key, value) for key, value in changes.items() if key in allowed]
     if not updates:
         return False

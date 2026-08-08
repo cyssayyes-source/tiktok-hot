@@ -11,7 +11,10 @@ sys.path.insert(0, str(CRAWLER_DIR))
 
 from api.scraper import ScrapeRequest
 from api.analytics import opportunities
+from governance import proxy_key_for, target_url_for
+from jobs import _clean_process_error, _parse_saved_count
 from migrations import MIGRATIONS
+from telemetry import ScrapeTelemetry
 from saas_db import (
     accept_workspace_invitation,
     create_workspace_invitation,
@@ -32,6 +35,39 @@ class ScrapeContractTests(unittest.TestCase):
     def test_search_requires_keyword(self):
         with self.assertRaises(ValidationError):
             ScrapeRequest(mode="search", region="US", count=1)
+
+    def test_saved_count_supports_both_crawler_log_formats(self):
+        self.assertEqual(_parse_saved_count("Saved 7/10 videos to database"), 7)
+        self.assertEqual(_parse_saved_count("Trending scrape complete: 7 videos saved from US"), 7)
+        self.assertIsNone(_parse_saved_count("No video data extracted"))
+
+    def test_process_errors_are_reduced_to_actionable_line(self):
+        error = "\\x1b[31mTraceback (most recent call last):\\x1b[0m\nRuntimeError: No video data extracted from TikTok"
+        self.assertEqual(_clean_process_error(error), "RuntimeError: No video data extracted from TikTok")
+
+    def test_governance_keys_do_not_expose_proxy_secret(self):
+        key = proxy_key_for("http://user:secret@proxy.example:8080")
+        self.assertTrue(key.startswith("proxy:"))
+        self.assertNotIn("secret", key)
+
+    def test_target_url_is_stable_across_workspaces(self):
+        self.assertEqual(
+            target_url_for("search", "us", "  kitchen tools "),
+            "https://www.tiktok.com/search?q=kitchen+tools&t=video&lang=en&region=US",
+        )
+
+    def test_telemetry_separates_forbidden_from_ip_ban(self):
+        telemetry = ScrapeTelemetry("https://www.tiktok.com/tag/trending", proxy="proxy:8080")
+        telemetry.observe_response(403, "https://www.tiktok.com/api/item_list")
+        telemetry.observe_response(451, "https://www.tiktok.com/api/item_list")
+        telemetry.observe_response(200, "https://www.tiktok.com/captcha/verify")
+        telemetry.mark_proxy_failure()
+
+        self.assertIn("http_403", telemetry.signals)
+        self.assertIn("ip_ban", telemetry.signals)
+        self.assertEqual(telemetry.challenge_hits, 1)
+        self.assertEqual(telemetry.ip_ban_hits, 1)
+        self.assertEqual(telemetry.proxy_failure_hits, 1)
 
 
 class AnalyticsContractTests(unittest.TestCase):
@@ -66,6 +102,22 @@ class AnalyticsContractTests(unittest.TestCase):
         self.assertIn("CREATE TABLE IF NOT EXISTS workspace_invitations", migration)
         self.assertIn("LOWER(email)", migration)
         self.assertIn("WHERE accepted_at IS NULL", migration)
+
+    def test_scrape_governance_migration_has_global_coordination_tables(self):
+        migration = MIGRATIONS[8]
+        for table in (
+            "scrape_access_leases",
+            "scrape_circuit_breakers",
+            "scrape_target_cache",
+            "scrape_budget_usage",
+            "scrape_upstream_events",
+        ):
+            self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", migration)
+
+    def test_legacy_analysis_tables_are_versioned(self):
+        migration = MIGRATIONS[9]
+        for table in ("comments", "trends", "benchmark_accounts", "category_keywords"):
+            self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", migration)
 
     @patch("saas_db.connection")
     def test_workspace_role_query_is_scoped_to_workspace(self, connection_mock):

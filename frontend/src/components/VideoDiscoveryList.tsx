@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import type { TikTokVideo } from '@/api'
+import { VideoDetailModal } from '@/components/VideoDetailModal'
 import { WatchlistSaveButton } from '@/components/WatchlistSaveButton'
 
 interface VideoDiscoveryListProps {
@@ -25,6 +26,8 @@ function VideoCover({ video }: { video: TikTokVideo }) {
 }
 
 export function VideoDiscoveryList({ videos, loading, error = false, title, description, emptyText = '暂无可展示的视频，请先完成一次抓取。' }: VideoDiscoveryListProps) {
+  const [selectedVideo, setSelectedVideo] = useState<TikTokVideo | null>(null)
+
   return (
     <section className="min-w-0 space-y-3" aria-labelledby={`${title}-heading`}>
       <div>
@@ -44,10 +47,21 @@ export function VideoDiscoveryList({ videos, loading, error = false, title, desc
           {videos.map((video) => (
             <article key={video.id} className="min-w-0 overflow-visible rounded-2xl border border-gray-100 bg-white/85 p-3 shadow-sm">
               <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3">
-                <div className="overflow-hidden rounded-xl bg-gray-100"><VideoCover video={video} /></div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedVideo(video)}
+                  aria-haspopup="dialog"
+                  aria-label={`查看${video.title || video.description || '视频'}详情`}
+                  className="group overflow-hidden rounded-xl bg-gray-100 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+                >
+                  <VideoCover video={video} />
+                  <span className="sr-only">查看视频详情</span>
+                </button>
                 <div className="min-w-0">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="min-w-0 truncate text-sm font-medium text-gray-800" title={video.title || video.description}>{video.title || video.description || '未命名视频'}</p>
+                    <button type="button" onClick={() => setSelectedVideo(video)} className="min-w-0 truncate text-left text-sm font-medium text-gray-800 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand" title={video.title || video.description}>
+                      {video.title || video.description || '未命名视频'}
+                    </button>
                     {video.video_url && <a href={video.video_url} target="_blank" rel="noreferrer" aria-label="打开 TikTok 视频" className="shrink-0 text-gray-400 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"><ExternalLink className="size-3.5" aria-hidden="true" /></a>}
                   </div>
                   <p className="mt-1 truncate text-xs text-gray-400">@{video.author_username || video.author_name || '未知创作者'}</p>
@@ -65,6 +79,7 @@ export function VideoDiscoveryList({ videos, loading, error = false, title, desc
           ))}
         </div>
       )}
+      {selectedVideo && <VideoDetailModal video={selectedVideo} onClose={() => setSelectedVideo(null)} />}
     </section>
   )
 }

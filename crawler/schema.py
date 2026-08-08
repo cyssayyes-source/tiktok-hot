@@ -31,76 +31,7 @@ def get_connection():
 
 def init_all_tables():
     init_db()
-    conn = get_connection()
-    try:
-        conn.autocommit = True
-        with conn.cursor() as cur:
-            # 评论表
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS comments (
-                    id SERIAL PRIMARY KEY,
-                    video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
-                    text TEXT NOT NULL,
-                    like_count INTEGER DEFAULT 0,
-                    reply_count INTEGER DEFAULT 0,
-                    author_name TEXT DEFAULT '',
-                    author_avatar TEXT DEFAULT '',
-                    emotion TEXT DEFAULT NULL,
-                    cluster_id INTEGER DEFAULT NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE INDEX IF NOT EXISTS idx_comments_video ON comments(video_id);
-                CREATE INDEX IF NOT EXISTS idx_comments_cluster ON comments(cluster_id);
-            """)
-
-            # 搜索趋势表
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS trends (
-                    id SERIAL PRIMARY KEY,
-                    keyword TEXT NOT NULL,
-                    platform TEXT NOT NULL DEFAULT 'tiktok',
-                    search_volume INTEGER DEFAULT 0,
-                    trend_score REAL DEFAULT 0,
-                    crawled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE UNIQUE INDEX IF NOT EXISTS idx_trends_kw_platform_ts
-                    ON trends(keyword, platform, crawled_at);
-            """)
-
-            # 对标账号表
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS benchmark_accounts (
-                    id SERIAL PRIMARY KEY,
-                    platform TEXT NOT NULL,
-                    username TEXT NOT NULL,
-                    followers INTEGER DEFAULT 0,
-                    avg_plays REAL DEFAULT 0,
-                    avg_likes REAL DEFAULT 0,
-                    category TEXT DEFAULT '',
-                    tags TEXT DEFAULT '[]',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE UNIQUE INDEX IF NOT EXISTS idx_benchmark_platform_username
-                    ON benchmark_accounts(platform, username);
-            """)
-
-            # 品类关键词表
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS category_keywords (
-                    id SERIAL PRIMARY KEY,
-                    category TEXT NOT NULL,
-                    keyword TEXT NOT NULL,
-                    lang TEXT DEFAULT 'en',
-                    source_platform TEXT DEFAULT 'tiktok',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE UNIQUE INDEX IF NOT EXISTS idx_cat_kw_cat_kw_plat
-                    ON category_keywords(category, keyword, source_platform);
-            """)
-
-        print(f"All tables created in {PG_DB}@{PG_HOST}:{PG_PORT}")
-    finally:
-        conn.close()
+    print(f"All migrations applied in {PG_DB}@{PG_HOST}:{PG_PORT}")
 
 
 def save_comments(comments: list[dict]):

@@ -198,6 +198,126 @@ MIGRATIONS: dict[int, str] = {
     CREATE INDEX IF NOT EXISTS idx_workspace_invitations_expiry
         ON workspace_invitations (workspace_id, expires_at DESC);
     """,
+    8: """
+    ALTER TABLE scrape_jobs ADD COLUMN IF NOT EXISTS resume_at TIMESTAMP;
+    ALTER TABLE scrape_jobs ADD COLUMN IF NOT EXISTS governance_reason TEXT;
+
+    CREATE TABLE IF NOT EXISTS scrape_access_leases (
+        job_id TEXT PRIMARY KEY REFERENCES scrape_jobs(id) ON DELETE CASCADE,
+        platform TEXT NOT NULL,
+        ip_key TEXT NOT NULL,
+        proxy_key TEXT NOT NULL,
+        acquired_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        expires_at TIMESTAMP NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_scrape_access_leases_dimensions
+        ON scrape_access_leases (platform, ip_key, proxy_key, expires_at);
+
+    CREATE TABLE IF NOT EXISTS scrape_circuit_breakers (
+        platform TEXT NOT NULL,
+        ip_key TEXT NOT NULL,
+        proxy_key TEXT NOT NULL,
+        consecutive_failures INTEGER NOT NULL DEFAULT 0,
+        total_failures INTEGER NOT NULL DEFAULT 0,
+        opened_until TIMESTAMP,
+        last_reason TEXT NOT NULL DEFAULT '',
+        last_failure_at TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (platform, ip_key, proxy_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS scrape_target_cache (
+        target_url TEXT PRIMARY KEY,
+        platform TEXT NOT NULL,
+        last_started_at TIMESTAMP,
+        last_success_at TIMESTAMP,
+        cooldown_until TIMESTAMP,
+        result_count INTEGER NOT NULL DEFAULT 0,
+        last_status TEXT NOT NULL DEFAULT '',
+        last_error TEXT,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_scrape_target_cache_cooldown
+        ON scrape_target_cache (platform, cooldown_until);
+
+    CREATE TABLE IF NOT EXISTS scrape_budget_usage (
+        budget_day DATE NOT NULL,
+        scope_key TEXT NOT NULL,
+        requests_used INTEGER NOT NULL DEFAULT 0,
+        records_reserved INTEGER NOT NULL DEFAULT 0,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (budget_day, scope_key)
+    );
+
+    CREATE TABLE IF NOT EXISTS scrape_upstream_events (
+        id BIGSERIAL PRIMARY KEY,
+        job_id TEXT REFERENCES scrape_jobs(id) ON DELETE SET NULL,
+        platform TEXT NOT NULL,
+        target_url TEXT NOT NULL,
+        ip_key TEXT NOT NULL,
+        proxy_key TEXT NOT NULL,
+        status_code INTEGER,
+        event_type TEXT NOT NULL,
+        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_scrape_upstream_events_job
+        ON scrape_upstream_events (job_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_scrape_upstream_events_platform_created
+        ON scrape_upstream_events (platform, created_at DESC);
+    """,
+    9: """
+    CREATE TABLE IF NOT EXISTS comments (
+        id SERIAL PRIMARY KEY,
+        video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+        text TEXT NOT NULL,
+        like_count INTEGER DEFAULT 0,
+        reply_count INTEGER DEFAULT 0,
+        author_name TEXT DEFAULT '',
+        author_avatar TEXT DEFAULT '',
+        emotion TEXT,
+        cluster_id INTEGER,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_comments_video ON comments (video_id);
+    CREATE INDEX IF NOT EXISTS idx_comments_cluster ON comments (cluster_id);
+
+    CREATE TABLE IF NOT EXISTS trends (
+        id SERIAL PRIMARY KEY,
+        keyword TEXT NOT NULL,
+        platform TEXT NOT NULL DEFAULT 'tiktok',
+        search_volume INTEGER DEFAULT 0,
+        trend_score REAL DEFAULT 0,
+        crawled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_trends_kw_platform_ts
+        ON trends (keyword, platform, crawled_at);
+
+    CREATE TABLE IF NOT EXISTS benchmark_accounts (
+        id SERIAL PRIMARY KEY,
+        platform TEXT NOT NULL,
+        username TEXT NOT NULL,
+        followers INTEGER DEFAULT 0,
+        avg_plays REAL DEFAULT 0,
+        avg_likes REAL DEFAULT 0,
+        category TEXT DEFAULT '',
+        tags TEXT DEFAULT '[]',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_benchmark_platform_username
+        ON benchmark_accounts (platform, username);
+
+    CREATE TABLE IF NOT EXISTS category_keywords (
+        id SERIAL PRIMARY KEY,
+        category TEXT NOT NULL,
+        keyword TEXT NOT NULL,
+        lang TEXT DEFAULT 'en',
+        source_platform TEXT DEFAULT 'tiktok',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_cat_kw_cat_kw_plat
+        ON category_keywords (category, keyword, source_platform);
+    """,
 }
 
 

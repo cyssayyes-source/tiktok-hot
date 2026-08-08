@@ -15,11 +15,11 @@ import type { ScrapeJob } from '@/api'
 const REGIONS = ['US', 'JP', 'KR', 'GB', 'ID', 'DE', 'BR', 'FR', 'CA']
 
 function statusLabel(state: ScrapeJob['state']) {
-  return state === 'completed' ? '已完成' : state === 'failed' ? '失败' : state === 'canceled' ? '已取消' : state === 'running' ? '运行中' : '排队中'
+  return state === 'completed' ? '已完成' : state === 'failed' ? '失败' : state === 'paused' ? '已暂停' : state === 'canceled' ? '已取消' : state === 'running' ? '运行中' : '排队中'
 }
 
 function statusClass(state: ScrapeJob['state']) {
-  return state === 'completed' ? 'bg-emerald-50 text-emerald-700' : state === 'failed' ? 'bg-red-50 text-red-700' : state === 'canceled' ? 'bg-gray-100 text-gray-500' : 'bg-amber-50 text-amber-700'
+  return state === 'completed' ? 'bg-emerald-50 text-emerald-700' : state === 'failed' ? 'bg-red-50 text-red-700' : state === 'paused' ? 'bg-orange-50 text-orange-700' : state === 'canceled' ? 'bg-gray-100 text-gray-500' : 'bg-amber-50 text-amber-700'
 }
 
 function formatDate(value: string) {
@@ -172,11 +172,11 @@ export function TasksPage() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-gray-800">{job.mode === 'search' ? `搜索：${job.keyword}` : `${job.region || '全部地区'} 热门视频`}</p>
                   <p className="mt-1 text-xs text-gray-400">{formatDate(job.created_at)} · {job.result_count} 条结果 · 请求 {job.count} 条</p>
-                  {job.error && <p className="mt-2 break-words text-xs text-red-600">{job.error}</p>}
+                  {job.error && <p className={`mt-2 break-words text-xs ${job.state === 'paused' ? 'text-orange-700' : 'text-red-600'}`}>{job.error}{job.resume_at && <span className="ml-1 text-gray-500">（预计 {formatDate(job.resume_at)} 后可重试）</span>}</p>}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <span className={`w-fit rounded-full px-2 py-1 text-[11px] font-medium ${statusClass(job.state)}`} role="status">{statusLabel(job.state)}</span>
-                  {job.state === 'failed' && <button type="button" onClick={() => void retry(job)} disabled={retryingJobId === job.id} aria-label={`重试 ${job.mode === 'search' ? job.keyword : `${job.region} 热门视频`}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 text-xs font-medium text-gray-600 hover:border-brand/30 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"><RotateCcw className="size-3.5" aria-hidden="true" />{retryingJobId === job.id ? '重试中' : '重试'}</button>}
+                  {(job.state === 'failed' || job.state === 'paused') && <button type="button" onClick={() => void retry(job)} disabled={retryingJobId === job.id} aria-label={`重试 ${job.mode === 'search' ? job.keyword : `${job.region} 热门视频`}`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 text-xs font-medium text-gray-600 hover:border-brand/30 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"><RotateCcw className="size-3.5" aria-hidden="true" />{retryingJobId === job.id ? '重试中' : '重试'}</button>}
                   {active && <button type="button" onClick={() => void cancel(job.id)} disabled={cancellingJobId === job.id} aria-label={`取消任务 ${job.id}`} className="inline-flex size-8 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"><X className="size-4" aria-hidden="true" /></button>}
                 </div>
               </div>

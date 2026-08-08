@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Bookmark, Plus, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { VideoDetailModal } from '@/components/VideoDetailModal'
 import {
   createWatchlist,
   getApiErrorMessage,
@@ -21,6 +22,7 @@ export function WatchlistPage() {
   const [removingId, setRemovingId] = useState('')
   const [authRequired, setAuthRequired] = useState(false)
   const [error, setError] = useState('')
+  const [selectedVideo, setSelectedVideo] = useState<TikTokVideo | null>(null)
 
   const loadItems = useCallback(async (watchlistId: string) => {
     setItemsLoading(true)
@@ -149,9 +151,11 @@ export function WatchlistPage() {
             <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
               {items.map((item) => (
                 <article key={item.id} className="flex min-w-0 gap-3 rounded-2xl border border-gray-100 bg-white/80 p-3 shadow-sm">
-                  {item.cover_url ? <img src={item.cover_url} alt="" loading="lazy" className="size-16 shrink-0 rounded-xl object-cover" /> : <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-xs text-gray-400">TikTok</div>}
+                  <button type="button" onClick={() => setSelectedVideo(item)} aria-haspopup="dialog" aria-label={`查看${item.title || item.description || '视频'}详情`} className="size-16 shrink-0 overflow-hidden rounded-xl bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
+                    {item.cover_url ? <img src={item.cover_url} alt="" loading="lazy" className="size-full object-cover" /> : <span className="flex size-full items-center justify-center text-xs text-gray-400">TikTok</span>}
+                  </button>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-gray-800" title={item.title || item.description}>{item.title || item.description || '未命名视频'}</p>
+                    <button type="button" onClick={() => setSelectedVideo(item)} className="block max-w-full truncate text-left text-sm font-medium text-gray-800 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand" title={item.title || item.description}>{item.title || item.description || '未命名视频'}</button>
                     <p className="mt-1 truncate text-xs text-gray-400">@{item.author_username || item.author_name || '未知创作者'} · {Number(item.play_count || 0).toLocaleString('zh-CN')}</p>
                   </div>
                   <button type="button" onClick={() => void removeItem(item.id)} disabled={removingId === item.id} aria-label={`从当前清单移除 ${item.title || '视频'}`} className="flex size-8 shrink-0 items-center justify-center rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50">
@@ -163,6 +167,7 @@ export function WatchlistPage() {
           )}
         </>
       )}
+      {selectedVideo && <VideoDetailModal video={selectedVideo} onClose={() => setSelectedVideo(null)} />}
     </section>
   )
 }

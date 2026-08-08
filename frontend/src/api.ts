@@ -36,6 +36,7 @@ export interface TikTokVideo {
   region: string
   platform: string
   category: string
+  create_time?: string
   crawled_at: string
   created_at?: string
 }
@@ -111,11 +112,13 @@ export interface ScrapeJob {
   region: string
   keyword: string
   count: number
-  state: 'queued' | 'running' | 'completed' | 'failed' | 'canceled'
+  state: 'queued' | 'running' | 'completed' | 'failed' | 'canceled' | 'paused'
   error?: string | null
   result_count: number
   started_at?: string | null
   finished_at?: string | null
+  resume_at?: string | null
+  governance_reason?: string | null
   created_at: string
 }
 
